@@ -12,6 +12,14 @@ const DEFAULT_SETTINGS = {
   theme: 'dark'
 }
 
+function getLocalDate(date) {
+  const d = date || new Date()
+  const year = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 function loadData() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -46,7 +54,7 @@ function getHistory() {
 
 function addPomodoro(workMinutes) {
   const data = loadData()
-  const today = new Date().toISOString().split('T')[0]
+  const today = getLocalDate()
   const history = data.history || []
 
   const existing = history.find(h => h.date === today)
@@ -63,7 +71,7 @@ function addPomodoro(workMinutes) {
 }
 
 function getTodayRecord() {
-  const today = new Date().toISOString().split('T')[0]
+  const today = getLocalDate()
   const history = getHistory()
   return history.find(h => h.date === today) || { date: today, pomodoros: 0, totalMinutes: 0 }
 }
@@ -74,7 +82,7 @@ function getRecentDays(days) {
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date()
     d.setDate(d.getDate() - i)
-    const dateStr = d.toISOString().split('T')[0]
+    const dateStr = getLocalDate(d)
     const record = history.find(h => h.date === dateStr)
     result.push({
       date: dateStr,
