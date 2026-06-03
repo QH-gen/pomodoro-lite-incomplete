@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>番茄钟</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav class="tab-bar">
+    <button class="tab active" data-tab="timer">计时器</button>
+    <button class="tab" data-tab="stats">统计</button>
+    <button class="tab" data-tab="settings">设置</button>
+  </nav>
+
+  <div id="view-timer" class="view active">
+    <div class="timer-container">
+      <div class="mode-tabs">
+        <button class="mode-btn active" data-mode="work">工作</button>
+        <button class="mode-btn" data-mode="shortBreak">短休息</button>
+        <button class="mode-btn" data-mode="longBreak">长休息</button>
+      </div>
+      <div class="timer-display">
+        <span id="timer-time">25:00</span>
+      </div>
+      <div class="timer-controls">
+        <button id="btn-start" class="btn-primary">开始</button>
+        <button id="btn-reset" class="btn-secondary">重置</button>
+      </div>
+      <div class="daily-progress">
+        <span id="progress-text">0 / 8</span>
+        <div class="progress-bar">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-stats" class="view">
+    <div class="stats-container">
+      <div class="stats-summary">
+        <div class="stat-card">
+          <span class="stat-value" id="stat-today-count">0</span>
+          <span class="stat-label">今日番茄</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value" id="stat-today-time">0</span>
+          <span class="stat-label">今日分钟</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value" id="stat-total-count">0</span>
+          <span class="stat-label">累计番茄</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value" id="stat-total-time">0</span>
+          <span class="stat-label">累计分钟</span>
+        </div>
+      </div>
+      <div class="chart-section">
+        <h3>最近 7 天</h3>
+        <canvas id="chart-weekly" width="420" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-settings" class="view">
+    <div class="settings-container">
+      <div class="setting-group">
+        <label>工作时长（分钟）</label>
+        <div class="number-input">
+          <button class="step-btn" data-target="setting-work" data-dir="-1">-</button>
+          <input type="number" id="setting-work" min="1" max="120" value="25">
+          <button class="step-btn" data-target="setting-work" data-dir="1">+</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <label>短休息时长（分钟）</label>
+        <div class="number-input">
+          <button class="step-btn" data-target="setting-short" data-dir="-1">-</button>
+          <input type="number" id="setting-short" min="1" max="60" value="5">
+          <button class="step-btn" data-target="setting-short" data-dir="1">+</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <label>长休息时长（分钟）</label>
+        <div class="number-input">
+          <button class="step-btn" data-target="setting-long" data-dir="-1">-</button>
+          <input type="number" id="setting-long" min="1" max="60" value="15">
+          <button class="step-btn" data-target="setting-long" data-dir="1">+</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <label>长休息间隔（每 N 个番茄）</label>
+        <div class="number-input">
+          <button class="step-btn" data-target="setting-interval" data-dir="-1">-</button>
+          <input type="number" id="setting-interval" min="1" max="10" value="4">
+          <button class="step-btn" data-target="setting-interval" data-dir="1">+</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <label>每日目标（番茄数）</label>
+        <div class="number-input">
+          <button class="step-btn" data-target="setting-goal" data-dir="-1">-</button>
+          <input type="number" id="setting-goal" min="1" max="20" value="8">
+          <button class="step-btn" data-target="setting-goal" data-dir="1">+</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <label>自动切换</label>
+        <label class="toggle">
+          <input type="checkbox" id="setting-auto" checked>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="setting-group">
+        <label>音量</label>
+        <input type="range" id="setting-volume" min="0" max="100" value="80">
+      </div>
+      <div class="setting-group">
+        <label>主题</label>
+        <div class="theme-switch">
+          <button id="btn-theme-dark" class="theme-btn active">深色</button>
+          <button id="btn-theme-light" class="theme-btn">浅色</button>
+        </div>
+      </div>
+      <button id="btn-reset-settings" class="btn-danger">恢复默认设置</button>
+    </div>
+  </div>
+
+  <script src="js/storage.js"></script>
+  <script src="js/timer.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
