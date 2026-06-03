@@ -234,6 +234,29 @@ input { font-family: inherit; }
   text-transform: uppercase;
 }
 
+/* Background Glows */
+.bg-glow {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(60px);
+  z-index: 0;
+}
+.bg-glow-1 {
+  top: -80px;
+  right: -60px;
+  width: 260px;
+  height: 260px;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.12), transparent 70%);
+}
+.bg-glow-2 {
+  bottom: -60px;
+  left: -40px;
+  width: 200px;
+  height: 200px;
+  background: radial-gradient(circle, rgba(236, 72, 153, 0.08), transparent 70%);
+}
+
 /* Ring Glow (visible when timer running) */
 .ring-glow {
   position: absolute;
