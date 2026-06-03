@@ -37,9 +37,10 @@
     ctx.clearRect(0, 0, w, h)
 
     const style = getComputedStyle(document.documentElement)
-    const textColor = style.getPropertyValue('--color-text-muted').trim()
-    const barColor = style.getPropertyValue('--color-primary').trim()
-    const gridColor = style.getPropertyValue('--color-border').trim()
+    const textColor = style.getPropertyValue('--text-3').trim()
+    const barColor = style.getPropertyValue('--primary').trim()
+    const accentColor = style.getPropertyValue('--accent').trim()
+    const gridColor = style.getPropertyValue('--border').trim()
 
     const ySteps = 4
     ctx.strokeStyle = gridColor
@@ -55,7 +56,7 @@
     ctx.setLineDash([])
 
     ctx.fillStyle = textColor
-    ctx.font = '11px -apple-system, sans-serif'
+    ctx.font = '11px "Noto Sans SC", sans-serif'
     ctx.textAlign = 'right'
     ctx.textBaseline = 'middle'
     for (let i = 0; i <= ySteps; i++) {
@@ -74,7 +75,10 @@
       const barH = (day.pomodoros / maxVal) * chartH
       const y = padding.top + chartH - barH
 
-      ctx.fillStyle = barColor
+      const grad = ctx.createLinearGradient(x, y, x, padding.top + chartH)
+      grad.addColorStop(0, barColor)
+      grad.addColorStop(1, accentColor)
+      ctx.fillStyle = grad
       ctx.beginPath()
       const radius = 4
       if (barH > 0) {
@@ -88,7 +92,7 @@
       }
 
       ctx.fillStyle = textColor
-      ctx.font = '11px -apple-system, sans-serif'
+      ctx.font = '11px "Noto Sans SC", sans-serif'
       ctx.fillText(day.label, x + barWidth / 2, padding.top + chartH + 8)
     })
 
@@ -98,7 +102,7 @@
         const barH = (day.pomodoros / maxVal) * chartH
         const y = padding.top + chartH - barH
         ctx.fillStyle = barColor
-        ctx.font = 'bold 11px -apple-system, sans-serif'
+        ctx.font = 'bold 11px "Noto Sans SC", sans-serif'
         ctx.textBaseline = 'bottom'
         ctx.fillText(String(day.pomodoros), x + barWidth / 2, y - 4)
       }
