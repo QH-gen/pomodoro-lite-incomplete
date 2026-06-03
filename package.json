@@ -1,0 +1,12 @@
+{
+  "name": "pomodoro-lite",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "neu run",
+    "build": "neu build"
+  },
+  "devDependencies": {
+    "@neutralinojs/neu": "^11.0.0"
+  }
+}
