@@ -1,152 +1,197 @@
-// timer.js — 计时器核心逻辑
-;(function () {
-  'use strict'
+'use strict';
 
-  let mode = 'work'
-  let timeLeft = 0
-  let isRunning = false
-  let intervalId = null
-  let pomodoroCount = 0
+const CIRCLE_CIRCUMFERENCE = 678.58;
 
-  const timerDisplay = document.getElementById('timer-time')
-  const btnStart = document.getElementById('btn-start')
-  const btnReset = document.getElementById('btn-reset')
-  const modeBtns = document.querySelectorAll('.mode-btn')
-  const progressText = document.getElementById('progress-text')
-  const progressFill = document.getElementById('progress-fill')
+const MODE_LABELS = {
+  work: '专注中',
+  shortBreak: '短休息',
+  longBreak: '长休息',
+};
 
-  function getDuration(m) {
-    const s = getSettings()
-    if (m === 'work') return s.workDuration * 60
-    if (m === 'shortBreak') return s.shortBreakDuration * 60
-    return s.longBreakDuration * 60
+export class Timer {
+  constructor({ storage, onTick, onComplete }) {
+    this.storage = storage;
+    this.onTick = onTick;
+    this.onComplete = onComplete;
+
+    this.mode = 'work';
+    this.isRunning = false;
+    this.timeLeft = 0;
+    this.totalTime = 0;
+    this._intervalId = null;
+    this._startedAt = null;
+    this._pausedRemaining = null;
+
+    this._restoreState();
   }
 
-  function formatTime(seconds) {
-    const m = Math.floor(seconds / 60)
-    const s = seconds % 60
-    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0')
+  get settings() {
+    return this.storage.getSettings();
   }
 
-  function updateDisplay() {
-    timerDisplay.textContent = formatTime(timeLeft)
+  _getModeSeconds(mode) {
+    const s = this.settings;
+    switch (mode) {
+      case 'work': return s.workDuration * 60;
+      case 'shortBreak': return s.shortBreakDuration * 60;
+      case 'longBreak': return s.longBreakDuration * 60;
+      default: return s.workDuration * 60;
+    }
   }
 
-  function updateProgress() {
-    const settings = getSettings()
-    const today = getTodayRecord()
-    const count = today.pomodoros
-    const goal = settings.dailyGoal
-    progressText.textContent = `${count} / ${goal}`
-    progressFill.style.width = Math.min(100, (count / goal) * 100) + '%'
+  _restoreState() {
+    const saved = this.storage.getTimerState();
+    if (saved && saved.startedAt) {
+      const elapsed = Math.floor((Date.now() - saved.startedAt) / 1000);
+      const remaining = saved.timeLeft - elapsed;
+      if (remaining > 0) {
+        this.mode = saved.mode;
+        this.timeLeft = remaining;
+        this.totalTime = this._getModeSeconds(this.mode);
+        this._notify();
+        return;
+      }
+    }
+    this.reset();
   }
 
-  function setMode(m) {
-    if (isRunning) return
-    mode = m
-    timeLeft = getDuration(m)
-    updateDisplay()
-    modeBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.mode === m))
+  reset() {
+    this.stop();
+    this.totalTime = this._getModeSeconds(this.mode);
+    this.timeLeft = this.totalTime;
+    this._notify();
   }
 
-  function playSound() {
-    const settings = getSettings()
-    if (settings.volume <= 0) return
-    try {
-      const audio = new Audio('sounds/notification.mp3')
-      audio.volume = settings.volume
-      audio.play().catch(() => {})
-    } catch (e) {}
+  setMode(mode) {
+    if (this.isRunning) return;
+    this.mode = mode;
+    this.reset();
   }
 
-  function onTimerComplete() {
-    isRunning = false
-    clearInterval(intervalId)
-    intervalId = null
-    btnStart.textContent = '开始'
-    playSound()
+  start() {
+    if (this.isRunning) return;
+    this.isRunning = true;
+    this._startedAt = Date.now();
+    this._pausedRemaining = this.timeLeft;
 
-    if (mode === 'work') {
-      const settings = getSettings()
-      addPomodoro(settings.workDuration)
-      pomodoroCount++
-      updateProgress()
+    this._intervalId = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - this._startedAt) / 1000);
+      this.timeLeft = Math.max(0, this._pausedRemaining - elapsed);
+      this._notify();
 
-      if (settings.autoSwitch) {
-        if (pomodoroCount % settings.longBreakInterval === 0) {
-          setMode('longBreak')
-        } else {
-          setMode('shortBreak')
-        }
-        start()
+      if (this.timeLeft <= 0) {
+        this._complete();
+      }
+    }, 250);
+
+    this._saveState();
+    this._notify();
+  }
+
+  pause() {
+    if (!this.isRunning) return;
+    this.isRunning = false;
+    clearInterval(this._intervalId);
+    this._intervalId = null;
+
+    const elapsed = Math.floor((Date.now() - this._startedAt) / 1000);
+    this.timeLeft = Math.max(0, this._pausedRemaining - elapsed);
+    this._pausedRemaining = null;
+    this._startedAt = null;
+
+    this._saveState();
+    this._notify();
+  }
+
+  toggle() {
+    if (this.isRunning) this.pause();
+    else this.start();
+  }
+
+  stop() {
+    this.isRunning = false;
+    if (this._intervalId) {
+      clearInterval(this._intervalId);
+      this._intervalId = null;
+    }
+    this._startedAt = null;
+    this._pausedRemaining = null;
+    this.storage.clearTimerState();
+  }
+
+  _complete() {
+    this.stop();
+
+    if (this.mode === 'work') {
+      this.storage.addPomodoro(this.settings.workDuration);
+      const count = this.storage.getPomodoroCount() + 1;
+      this.storage.savePomodoroCount(count);
+    }
+
+    this._playSound();
+
+    if (this.onComplete) {
+      this.onComplete(this.mode);
+    }
+
+    this._autoSwitch();
+  }
+
+  _autoSwitch() {
+    if (!this.settings.autoSwitch) return;
+
+    if (this.mode === 'work') {
+      const count = this.storage.getPomodoroCount();
+      if (count % this.settings.longBreakInterval === 0) {
+        this.mode = 'longBreak';
+      } else {
+        this.mode = 'shortBreak';
       }
     } else {
-      const settings = getSettings()
-      if (settings.autoSwitch) {
-        setMode('work')
-        start()
-      }
+      this.mode = 'work';
+    }
+
+    this.reset();
+    this.start();
+  }
+
+  _playSound() {
+    try {
+      const audio = new Audio('sounds/notification.mp3');
+      audio.volume = this.settings.volume;
+      audio.play().catch(() => {});
+    } catch {}
+  }
+
+  _saveState() {
+    if (this.isRunning) {
+      this.storage.saveTimerState({
+        mode: this.mode,
+        timeLeft: this.timeLeft,
+        startedAt: this._startedAt,
+      });
+    } else {
+      this.storage.clearTimerState();
     }
   }
 
-  function tick() {
-    if (timeLeft <= 0) {
-      onTimerComplete()
-      return
+  _notify() {
+    const progress = this.totalTime > 0 ? (this.totalTime - this.timeLeft) / this.totalTime : 0;
+    if (this.onTick) {
+      this.onTick({
+        mode: this.mode,
+        label: MODE_LABELS[this.mode],
+        timeLeft: this.timeLeft,
+        totalTime: this.totalTime,
+        progress,
+        isRunning: this.isRunning,
+      });
     }
-    timeLeft--
-    updateDisplay()
   }
 
-  function start() {
-    if (isRunning) return
-    isRunning = true
-    btnStart.textContent = '暂停'
-    intervalId = setInterval(tick, 1000)
+  getDisplay() {
+    const m = Math.floor(this.timeLeft / 60);
+    const s = this.timeLeft % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
-
-  function pause() {
-    isRunning = false
-    clearInterval(intervalId)
-    intervalId = null
-    btnStart.textContent = '继续'
-  }
-
-  function reset() {
-    isRunning = false
-    clearInterval(intervalId)
-    intervalId = null
-    timeLeft = getDuration(mode)
-    updateDisplay()
-    btnStart.textContent = '开始'
-  }
-
-  // ===== 事件绑定 =====
-  btnStart.addEventListener('click', () => {
-    if (isRunning) pause()
-    else start()
-  })
-
-  btnReset.addEventListener('click', reset)
-
-  modeBtns.forEach(btn => {
-    btn.addEventListener('click', () => setMode(btn.dataset.mode))
-  })
-
-  // ===== 初始化 =====
-  function init() {
-    timeLeft = getDuration('work')
-    updateDisplay()
-    updateProgress()
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init)
-  } else {
-    init()
-  }
-
-  // 暴露给其他模块
-  window.timerReset = reset
-  window.timerUpdateProgress = updateProgress
-})()
+}
