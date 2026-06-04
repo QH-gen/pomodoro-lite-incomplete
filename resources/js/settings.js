@@ -1,117 +1,115 @@
-// settings.js — 设置页面渲染和交互
-;(function () {
-  'use strict'
+'use strict';
 
-  const inputs = {
-    work: document.getElementById('setting-work'),
-    short: document.getElementById('setting-short'),
-    long: document.getElementById('setting-long'),
-    interval: document.getElementById('setting-interval'),
-    goal: document.getElementById('setting-goal'),
-    auto: document.getElementById('setting-auto'),
-    volume: document.getElementById('setting-volume')
+export class Settings {
+  constructor({ storage, timer }) {
+    this.storage = storage;
+    this.timer = timer;
+    this._bindUI();
+    this.loadToUI();
   }
 
-  const btnThemeDark = document.getElementById('btn-theme-dark')
-  const btnThemeLight = document.getElementById('btn-theme-light')
-  const btnResetSettings = document.getElementById('btn-reset-settings')
+  _bindUI() {
+    // Stepper buttons - data-target contains the full element ID
+    document.querySelectorAll('.step-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.dataset.target; // e.g., "setting-work"
+        const dir = parseInt(btn.dataset.dir, 10);
+        this._step(targetId, dir);
+      });
+    });
 
-  function loadSettingsToUI() {
-    const s = getSettings()
-    inputs.work.value = s.workDuration
-    inputs.short.value = s.shortBreakDuration
-    inputs.long.value = s.longBreakDuration
-    inputs.interval.value = s.longBreakInterval
-    inputs.goal.value = s.dailyGoal
-    inputs.auto.checked = s.autoSwitch
-    inputs.volume.value = Math.round(s.volume * 100)
-    updateThemeButtons(s.theme)
-  }
-
-  function saveFromUI() {
-    saveSettings({
-      workDuration: clamp(parseInt(inputs.work.value) || 25, 1, 120),
-      shortBreakDuration: clamp(parseInt(inputs.short.value) || 5, 1, 60),
-      longBreakDuration: clamp(parseInt(inputs.long.value) || 15, 1, 60),
-      longBreakInterval: clamp(parseInt(inputs.interval.value) || 4, 1, 10),
-      dailyGoal: clamp(parseInt(inputs.goal.value) || 8, 1, 20),
-      autoSwitch: inputs.auto.checked,
-      volume: parseInt(inputs.volume.value) / 100,
-      theme: document.documentElement.getAttribute('data-theme')
-    })
-    if (typeof window.timerReset === 'function') window.timerReset()
-    if (typeof window.timerUpdateProgress === 'function') window.timerUpdateProgress()
-  }
-
-  function clamp(val, min, max) {
-    return Math.max(min, Math.min(max, val))
-  }
-
-  function updateThemeButtons(theme) {
-    btnThemeDark.classList.toggle('active', theme === 'dark')
-    btnThemeLight.classList.toggle('active', theme === 'light')
-  }
-
-  // 数字输入步进按钮
-  document.querySelectorAll('.step-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const target = document.getElementById(btn.dataset.target)
-      const dir = parseInt(btn.dataset.dir)
-      const min = parseInt(target.min)
-      const max = parseInt(target.max)
-      target.value = clamp(parseInt(target.value) + dir, min, max)
-      saveFromUI()
-    })
-  })
-
-  // 输入框变化
-  Object.values(inputs).forEach(input => {
-    if (input.type === 'checkbox' || input.type === 'range') {
-      input.addEventListener('change', saveFromUI)
-    } else {
-      input.addEventListener('change', saveFromUI)
+    // Volume slider
+    const vol = document.getElementById('setting-volume');
+    if (vol) {
+      vol.addEventListener('input', () => this._saveFromUI());
     }
-  })
 
-  // 音量滑块实时保存
-  inputs.volume.addEventListener('input', saveFromUI)
-
-  // 主题切换
-  btnThemeDark.addEventListener('click', () => {
-    document.documentElement.setAttribute('data-theme', 'dark')
-    updateThemeButtons('dark')
-    saveFromUI()
-    if (typeof window.applyTheme === 'function') window.applyTheme('dark')
-  })
-
-  btnThemeLight.addEventListener('click', () => {
-    document.documentElement.setAttribute('data-theme', 'light')
-    updateThemeButtons('light')
-    saveFromUI()
-    if (typeof window.applyTheme === 'function') window.applyTheme('light')
-  })
-
-  // 重置设置
-  btnResetSettings.addEventListener('click', () => {
-    if (confirm('确定要恢复默认设置吗？')) {
-      resetSettings()
-      loadSettingsToUI()
-      const s = getSettings()
-      document.documentElement.setAttribute('data-theme', s.theme)
-      if (typeof window.applyTheme === 'function') window.applyTheme(s.theme)
-      if (typeof window.timerReset === 'function') window.timerReset()
-      if (typeof window.timerUpdateProgress === 'function') window.timerUpdateProgress()
+    // Auto-switch toggle - ID is "setting-auto"
+    const auto = document.getElementById('setting-auto');
+    if (auto) {
+      auto.addEventListener('change', () => this._saveFromUI());
     }
-  })
 
-  // 初始化
-  function init() {
-    loadSettingsToUI()
+    // Theme switch - buttons with class .theme-btn and data-theme
+    document.querySelectorAll('.theme-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const theme = btn.dataset.theme;
+        document.documentElement.setAttribute('data-theme', theme);
+        this.storage.saveSettings({ theme });
+      });
+    });
+
+    // Reset button
+    const resetBtn = document.getElementById('btn-reset-settings');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        if (confirm('确定要重置所有设置吗？')) {
+          this.storage.resetSettings();
+          this.loadToUI();
+          this.timer.reset();
+        }
+      });
+    }
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init)
-  } else {
-    init()
+  loadToUI() {
+    const s = this.storage.getSettings();
+    document.getElementById('setting-work').value = s.workDuration;
+    document.getElementById('setting-shortBreak').value = s.shortBreakDuration;
+    document.getElementById('setting-longBreak').value = s.longBreakDuration;
+    document.getElementById('setting-longBreakInterval').value = s.longBreakInterval;
+    document.getElementById('setting-dailyGoal').value = s.dailyGoal;
+    document.getElementById('setting-auto').checked = s.autoSwitch;
+    document.getElementById('setting-volume').value = Math.round(s.volume * 100);
+
+    // Theme buttons
+    document.querySelectorAll('.theme-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.theme === s.theme);
+    });
+    document.documentElement.setAttribute('data-theme', s.theme);
   }
-})()
+
+  _saveFromUI() {
+    const settings = {
+      workDuration: this._clamp('setting-work', 1, 120),
+      shortBreakDuration: this._clamp('setting-shortBreak', 1, 30),
+      longBreakDuration: this._clamp('setting-longBreak', 1, 60),
+      longBreakInterval: this._clamp('setting-longBreakInterval', 2, 10),
+      dailyGoal: this._clamp('setting-dailyGoal', 1, 20),
+      autoSwitch: document.getElementById('setting-auto').checked,
+      volume: parseInt(document.getElementById('setting-volume').value, 10) / 100,
+    };
+    this.storage.saveSettings(settings);
+    this.timer.reset();
+  }
+
+  _step(targetId, dir) {
+    const input = document.getElementById(targetId);
+    if (!input) return;
+    const min = parseInt(input.min, 10) || 1;
+    const max = parseInt(input.max, 10) || 120;
+    const current = parseInt(input.value, 10) || 0;
+    input.value = Math.max(min, Math.min(max, current + dir));
+    this._saveFromUI();
+  }
+
+  _clamp(id, min, max) {
+    const el = document.getElementById(id);
+    if (!el) return min;
+    const val = parseInt(el.value, 10);
+    return Math.max(min, Math.min(max, isNaN(val) ? min : val));
+  }
+
+  updateDailyProgress() {
+    const s = this.storage.getSettings();
+    const today = this.storage.getTodayRecord();
+    const pct = s.dailyGoal > 0 ? Math.min(100, (today.pomodoros / s.dailyGoal) * 100) : 0;
+
+    const fill = document.getElementById('progress-fill');
+    const count = document.getElementById('progress-count');
+    if (fill) fill.style.width = `${pct}%`;
+    if (count) count.textContent = `${today.pomodoros} / ${s.dailyGoal}`;
+  }
+}
