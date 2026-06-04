@@ -1,45 +1,115 @@
-// app.js — 入口，Tab 导航，主题管理
-;(function () {
-  'use strict'
+'use strict';
 
-  // ===== Tab 导航 =====
-  const tabs = document.querySelectorAll('.tab')
-  const views = document.querySelectorAll('.view')
+import { Storage } from './storage.js';
+import { Timer } from './timer.js';
+import { Stats } from './stats.js';
+import { Settings } from './settings.js';
 
-  function switchTab(name) {
-    tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === name))
-    views.forEach(v => v.classList.toggle('active', v.id === `view-${name}`))
-    // 切换到统计时刷新图表
-    if (name === 'stats' && typeof window.renderStats === 'function') {
-      window.renderStats()
+const CIRCLE_CIRCUMFERENCE = 678.58;
+
+// Init storage
+const storage = new Storage();
+
+// Init stats
+const stats = new Stats({ storage });
+
+// Declare settings first (circular dependency with timer)
+let settings;
+
+// Init timer with callbacks
+const timer = new Timer({
+  storage,
+  onTick({ mode, label, timeLeft, totalTime, progress, isRunning }) {
+    // Update display
+    document.getElementById('timer-digits').textContent = timer.getDisplay();
+    document.getElementById('timer-state').textContent = label;
+
+    // Update ring
+    const offset = CIRCLE_CIRCUMFERENCE * (1 - progress);
+    document.getElementById('ring-fill').setAttribute('stroke-dashoffset', offset);
+    document.getElementById('ring-glow').setAttribute('stroke-dashoffset', offset);
+
+    // Running state
+    const ringWrap = document.querySelector('.ring-wrap');
+    const btnStart = document.getElementById('btn-start');
+    ringWrap.classList.toggle('timer-running', isRunning);
+    if (isRunning) {
+      btnStart.textContent = '暂 停';
+      btnStart.classList.add('running');
+    } else {
+      btnStart.textContent = '开 始';
+      btnStart.classList.remove('running');
     }
-  }
 
-  tabs.forEach(tab => {
-    tab.addEventListener('click', () => switchTab(tab.dataset.tab))
-  })
+    // Disable mode pills while running
+    document.querySelectorAll('.mode-pill').forEach(pill => {
+      pill.style.opacity = isRunning ? '0.4' : '';
+      pill.style.cursor = isRunning ? 'not-allowed' : '';
+    });
+  },
+  onComplete(mode) {
+    if (mode === 'work') {
+      // settings may not be initialized yet during timer restore
+      if (settings) {
+        settings.updateDailyProgress();
+      }
+      // Pulse animation
+      const digits = document.getElementById('timer-digits');
+      digits.classList.add('pulse');
+      setTimeout(() => digits.classList.remove('pulse'), 600);
+    }
+  },
+});
 
-  // ===== 主题管理 =====
-  function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme)
-  }
+// Init settings (after timer, uses let assignment)
+settings = new Settings({ storage, timer });
 
-  function initTheme() {
-    const settings = getSettings()
-    applyTheme(settings.theme)
-  }
+// Mode pill clicks
+document.querySelectorAll('.mode-pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    if (timer.isRunning) return;
+    document.querySelectorAll('.mode-pill').forEach(p => p.classList.remove('active'));
+    pill.classList.add('active');
+    timer.setMode(pill.dataset.mode);
+  });
+});
 
-  // 暴露给 settings.js 使用
-  window.applyTheme = applyTheme
+// Start/pause button
+document.getElementById('btn-start').addEventListener('click', () => {
+  timer.toggle();
+});
 
-  // ===== 初始化 =====
-  function init() {
-    initTheme()
-  }
+// Reset button
+document.getElementById('btn-reset').addEventListener('click', () => {
+  timer.stop();
+  timer.reset();
+  document.querySelectorAll('.mode-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.mode === timer.mode);
+  });
+});
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init)
-  } else {
-    init()
-  }
-})()
+// Nav switching
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const viewName = btn.dataset.view;
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('view-' + viewName).classList.add('active');
+
+    if (viewName === 'stats') {
+      stats.render();
+    }
+    if (viewName === 'timer') {
+      settings.updateDailyProgress();
+    }
+  });
+});
+
+// Initial display
+settings.updateDailyProgress();
+timer.reset();
+
+// Theme init
+const savedTheme = storage.getSettings().theme;
+document.documentElement.setAttribute('data-theme', savedTheme);
