@@ -5,41 +5,26 @@
   "port": 0,
   "documentRoot": "/resources/",
   "url": "/",
-  "title": "番茄钟",
-  "icon": "/resources/icon.ico",
-  "iconRemote": "/resources/icon.ico",
-  "tray": {
-    "enabled": false
-  },
-  "globalVariables": {
-    "mode": "browser"
-  },
-  "window": {
-    "title": "番茄钟",
-    "width": 480,
-    "height": 720,
-    "minWidth": 360,
-    "minHeight": 500,
-    "maxWidth": 0,
-    "maxHeight": 0,
-    "resizable": true,
-    "maximizable": true,
-    "fullscreen": false,
-    "alwaysOnTop": false,
-    "icon": "/resources/icon.ico",
-    "enableInspector": false,
-    "borderless": false,
-    "fullscreenTitle": false,
-    "hidden": false
-  },
+  "enableServer": true,
+  "enableNativeAPI": false,
+  "tokenSecurity": "one-time",
   "logging": {
     "enabled": true,
-    "writeToLogFile": true,
-    "file": "neutralinojs.log"
+    "writeToLogFile": true
   },
-  "security": {
-    "enableNativeAPI": false,
-    "token": null
+  "modes": {
+    "window": {
+      "title": "番茄钟",
+      "width": 480,
+      "height": 720,
+      "minWidth": 360,
+      "minHeight": 500,
+      "resizable": true,
+      "maximize": true,
+      "center": true,
+      "exitProcessOnClose": true,
+      "enableInspector": true
+    }
   },
   "cli": {
     "binaryName": "pomodoro-lite",
